@@ -1,33 +1,72 @@
-# Fluent ffmpeg-API for node.js
+# fluent-ffmpeg, maintained
 
-[![Coverage Status](https://coveralls.io/repos/github/fluent-ffmpeg/node-fluent-ffmpeg/badge.svg?branch=master)](https://coveralls.io/github/fluent-ffmpeg/node-fluent-ffmpeg?branch=master)
-[![FOSSA Status](https://app.fossa.io/api/projects/git%2Bgithub.com%2Ffluent-ffmpeg%2Fnode-fluent-ffmpeg.svg?type=shield)](https://app.fossa.io/projects/git%2Bgithub.com%2Ffluent-ffmpeg%2Fnode-fluent-ffmpeg?ref=badge_shield)
+[![CI](https://github.com/z00mggwp/node-fluent-ffmpeg/actions/workflows/ci.yml/badge.svg)](https://github.com/z00mggwp/node-fluent-ffmpeg/actions/workflows/ci.yml)
 
-## Fluent-ffmpeg is now deprecated
+A fork of [fluent-ffmpeg](https://github.com/fluent-ffmpeg/node-fluent-ffmpeg), which was archived in May 2025. Your existing code keeps working. This is an independent continuation and is not run by the original authors.
 
-This library is **no longer maintained** and no longer works properly with recent ffmpeg versions. Use it as your own risk, this repository is readonly and does not accept issues or PRs.
+```js
+const ffmpeg = require('fluent-ffmpeg');
 
-## About
+await ffmpeg('input.mov').videoCodec('libx264').size('1280x?').runAsync('output.mp4');
+```
 
-This library abstracts the complex command-line usage of ffmpeg into a fluent, easy to use node.js module. In order to be able to use this module, make sure you have [ffmpeg](http://www.ffmpeg.org) installed on your system (including all necessary encoding libraries like libmp3lame or libx264).
+## What is different from 2.1.3
 
-> This is the documentation for fluent-ffmpeg 2.x.
-> You can still access the code and documentation for fluent-ffmpeg 1.7 [here](https://github.com/fluent-ffmpeg/node-fluent-ffmpeg/tree/1.x).
+**Fixed**
+
+- `Input format lavfi is not available` and similar errors for devices with ffmpeg 7 and newer ([#1282](https://github.com/fluent-ffmpeg/node-fluent-ffmpeg/issues/1282))
+- The process crashed when ffmpeg could not be started, instead of emitting `error` ([#1286](https://github.com/fluent-ffmpeg/node-fluent-ffmpeg/pull/1286))
+- `Output stream closed` errors when the stream had in fact finished normally ([#1199](https://github.com/fluent-ffmpeg/node-fluent-ffmpeg/issues/1199))
+- `availableFilters()` left out filters such as `concat`, `split` and `amix`
+- Progress with `-loglevel level+info`, and `percent` values that were `NaN` or negative
+- The options and screenshot config objects you pass in are no longer changed
+
+**New**
+
+- `runAsync()` and `ffprobeAsync()` return promises
+- `signal` option: stop a command with an `AbortSignal`
+- Filter chains in `complexFilter()` ([#780](https://github.com/fluent-ffmpeg/node-fluent-ffmpeg/issues/780))
+- TypeScript types included, so `@types/fluent-ffmpeg` is not needed
+- No dependencies: `async` 0.2 and `which` 1 are gone
+
+See the [changelog](CHANGELOG.md) for details.
 
 ## Installation
 
-Via npm:
+Not on npm yet. Install it from GitHub under the name your code already uses:
 
 ```sh
-$ npm install fluent-ffmpeg
+npm install fluent-ffmpeg@github:z00mggwp/node-fluent-ffmpeg
 ```
 
-Or as a submodule:
-```sh
-$ git submodule add git://github.com/schaermu/node-fluent-ffmpeg.git vendor/fluent-ffmpeg
+You also need [ffmpeg](https://ffmpeg.org/download.html) on your system. Node.js 18 or newer.
+
+### Promises and cancelling
+
+```js
+const controller = new AbortController();
+const command = ffmpeg('input.avi', { signal: controller.signal })
+  .on('progress', (p) => console.log(p.percent));
+
+try {
+  const { stderr } = await command.runAsync('output.mp4');
+} catch (err) {
+  // err.name is 'AbortError' after controller.abort(); err.stderr has the ffmpeg output
+}
+
+const { format } = await ffmpeg.ffprobeAsync('input.avi');
+console.log(format.duration);
 ```
 
+### Filter chains
 
+A nested array applies filters one after the other, without naming the streams between them:
+
+```js
+ffmpeg('input.avi').complexFilter([
+  [{ filter: 'scale', options: { w: 640, h: -2 }, inputs: '0:v' }, { filter: 'fps', options: 30, outputs: 'small' }]
+], 'small');
+```
 
 ## Usage
 
@@ -45,8 +84,6 @@ If the `FFMPEG_PATH` environment variable is set, fluent-ffmpeg will use it as t
 Most features should work when using avconv and avprobe instead of ffmpeg and ffprobe, but they are not officially supported at the moment.
 
 **Windows users**: most probably ffmpeg and ffprobe will _not_ be in your `%PATH`, so you _must_ set `%FFMPEG_PATH` and `%FFPROBE_PATH`.
-
-**Debian/Ubuntu users**: the official repositories have the ffmpeg/ffprobe executable in the `libav-tools` package, and they are actually rebranded avconv/avprobe executables (avconv is a fork of ffmpeg).  They should be mostly compatible, but should you encounter any issue, you may want to use the real ffmpeg instead.  You can either compile it from source or find a pre-built .deb package at https://ffmpeg.org/download.html (For Ubuntu, the `ppa:mc3man/trusty-media` PPA provides recent builds).
 
 #### flvtool2 or flvmeta
 
@@ -1457,7 +1494,7 @@ To avoid polluting the commit history, make sure to only commit the regenerated 
 
 ### Running tests
 
-To run unit tests, first make sure you installed npm dependencies (run `npm install`).
+Run `npm install` first. `npm run test:fork` needs nothing else and works on every platform; `npm test` runs the original suite and needs a real ffmpeg on Linux or macOS.
 
 ```sh
 $ make test
@@ -1466,6 +1503,8 @@ $ make test
 Make sure your ffmpeg installation is up-to-date to prevent strange assertion errors because of missing codecs/bugfixes.
 
 ## Main contributors
+
+This library exists because of the original authors and everyone who contributed to it:
 
 * [enobrev](http://github.com/enobrev)
 * [njoyard](http://github.com/njoyard)
