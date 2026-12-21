@@ -200,6 +200,7 @@ describe('Processor', function() {
       this.files.push(testFile);
 
       var ffmpegJob = this.getCommand({ source: this.testfilebig, logger: testhelper.logger, timeout: 2 })
+          .native() // read at normal speed, or a fast machine is done too soon
           .usingPreset('divx');
 
       var startCalled = false;
@@ -261,6 +262,7 @@ describe('Processor', function() {
       var self = this;
 
       command
+          .native() // read at normal speed, or a fast machine is done too soon
           .usingPreset('divx')
           .on('start', function() {
             command.ffmpegProc.on('exit', function() {
@@ -1214,6 +1216,7 @@ describe('Processor', function() {
       var command = this.getCommand({ source: this.testfilebig, logger: testhelper.logger });
 
       command
+        .native() // read at normal speed, or a fast machine is done too soon
         .usingPreset('divx')
         .on('start', function() {
           setTimeout(function() {
