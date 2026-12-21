@@ -155,6 +155,60 @@ test('AbortSignal stops a command before and while it runs', async () => {
   assert.equal(calls.length, 0);
 });
 
+test('ffprobe: chapters, frames and the input format (#1026, #1153, #1317)', async () => {
+  const c = ffmpeg('testsrc').inputFormat('lavfi').inputOptions('-re');
+  const data = await new Promise((resolve, reject) => c.ffprobe(['-show_frames'], (e, d) => (e ? reject(e) : resolve(d))));
+  assert.deepEqual([data.chapters[0].tags.title, data.frames[0].tags.x], ['Intro', '1']);
+  assert.ok(calls[0].join(' ').includes('-f lavfi') && !calls[0].includes('-re'));
+  assert.equal('frames' in (await ffmpeg.ffprobeAsync('x')), false);
+});
+
+test('ffprobe can time out and be aborted (#976, #1288)', async () => {
+  process.env.FAKE_MODE = 'hang';
+  const probe = (options) => new Promise((resolve) => ffmpeg('x', options).ffprobe((err) => resolve(err)));
+  assert.match((await probe({ timeout: 0.1 })).message, /ffprobe ran into a timeout/);
+  assert.equal((await probe({ signal: AbortSignal.timeout(100) })).name, 'AbortError');
+  assert.equal((await probe({ signal: AbortSignal.abort() })).name, 'AbortError');
+});
+
+test('ffprobe is stopped when the command ends, without hiding unhandled errors', async () => {
+  process.env.FAKE_MODE = 'hang';
+  const c = ffmpeg('in.mp4', { timeout: 0.5 }).output('out.mp4');
+  await events(c, () => c.run());
+  const probe = c._metadataProbe;
+  if (probe.exitCode === null && probe.signalCode === null) await new Promise((resolve) => probe.on('exit', resolve));
+  assert.equal(c.listenerCount('error'), 1); // only the one added by this test
+});
+
+test('readMetadata: false does not run ffprobe (#930)', async () => {
+  const c = ffmpeg('in.mp4', { readMetadata: false }).output('out.mp4');
+  await events(c, () => c.run());
+  assert.ok(!calls.some((a) => a.includes('-show_streams')));
+});
+
+test('a command without inputs can report progress (#897)', async () => {
+  const c = ffmpeg().output('out.mp4');
+  assert.equal((await events(c, () => c.run())).end, true);
+});
+
+test('process options (#1073)', async () => {
+  const c = ffmpeg('in.mp4').withProcessOptions({ env: { ...process.env, FROM_OPTIONS: '1' }, stdio: 'ignore' });
+  assert.match((await c.runAsync('out.mp4')).stderr, /env seen/);
+});
+
+test('codec details keep commas inside parentheses (#799)', async () => {
+  const c = ffmpeg('in.mp4').output('out.mp4');
+  let data;
+  c.on('codecData', (d) => (data = d));
+  await events(c, () => c.run());
+  assert.deepEqual(data.video_details, ['h264 (High)', 'yuv420p(tv, bt709)', '640x360']);
+});
+
+test('times are never in scientific notation (#1131) and options may have spaces around them (#914)', () => {
+  const a = ffmpeg('in.mp4').seekInput(1e-7).seek(2.5).duration(1e-8).outputOptions([' -crf 20 '])._getArguments();
+  assert.deepEqual(a, ['-ss', '0.0000001000', '-i', 'in.mp4', '-ss', 2.5, '-t', '0.0000000100', '-crf', '20']);
+});
+
 test('every public method has a type', () => {
   const types = fs.readFileSync(path.join(__dirname, '../../index.d.ts'), 'utf8');
   const [commandTypes, staticTypes] = types.split('interface FfmpegStatic');

@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import { EventEmitter } from 'node:events';
 import { Readable, Writable, PassThrough } from 'node:stream';
+import { SpawnOptions } from 'node:child_process';
 
 declare namespace Ffmpeg {
   type Callback<T> = (err: Error | null, data: T) => void;
@@ -11,6 +12,8 @@ declare namespace Ffmpeg {
     info(...data: any[]): void;
     debug(...data: any[]): void;
   }
+
+  type ProcessOptions = Omit<SpawnOptions, 'stdio'>;
 
   interface FfmpegCommandOptions {
     logger?: Logger;
@@ -28,6 +31,9 @@ declare namespace Ffmpeg {
     timeout?: number;
     source?: string | Readable;
     cwd?: string;
+    /** Use false to not run ffprobe for progress; there is no `percent` then. */
+    readMetadata?: boolean;
+    processOptions?: ProcessOptions;
     /** Stops the command when aborted. */
     signal?: AbortSignal;
   }
@@ -107,6 +113,8 @@ declare namespace Ffmpeg {
     streams: FfprobeStream[];
     format: FfprobeFormat;
     chapters: any[];
+    /** Only with the '-show_frames' option. */
+    frames?: any[];
   }
 
   type StreamType = 'audio' | 'video' | 'dynamic' | 'none';
@@ -349,6 +357,7 @@ declare namespace Ffmpeg {
     concatenate(target: string | Writable, options?: PipeOptions): this;
     mergeToFile(target: string | Writable, options?: PipeOptions): this;
     renice(niceness?: number): this;
+    withProcessOptions(options: ProcessOptions): this;
     kill(signal?: string): this;
 
     // Metadata and capabilities

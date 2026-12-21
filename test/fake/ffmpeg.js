@@ -38,7 +38,9 @@ if (has('-formats')) process.stdout.write(FORMATS);
 else if (has('-encoders')) process.stdout.write(ENCODERS);
 else if (has('-filters')) process.stdout.write(FILTERS);
 else if (has('-show_streams')) {
-  process.stdout.write('[STREAM]\nindex=0\ncodec_type=video\nwidth=640\nheight=360\nduration=100.0\nTAG:rotate=90\n[/STREAM]\n[FORMAT]\nfilename=x\nduration=100.0\n[/FORMAT]\n');
+  if (process.env.FAKE_MODE === 'hang') return void setInterval(() => {}, 1000);
+  if (has('-show_frames')) process.stdout.write('[FRAME]\nmedia_type=video\nTAG:x=1\n[/FRAME]\n');
+  process.stdout.write('[CHAPTER]\nid=0\nTAG:title=Intro\n[/CHAPTER]\n[STREAM]\nindex=0\ncodec_type=video\nwidth=640\nheight=360\nduration=100.0\nTAG:rotate=90\n[/STREAM]\n[FORMAT]\nfilename=x\nduration=100.0\n[/FORMAT]\n');
 } else {
   const mode = process.env.FAKE_MODE || 'ok';
   const progress = (time) => process.stderr.write(`frame=   10 fps= 25 q=1.0 size=     256KiB time=${time} bitrate= 100.0kbits/s speed=1x elapsed=0:00:01.00\r`);
@@ -48,6 +50,8 @@ else if (has('-show_streams')) {
     process.stderr.write('[mp4 @ 0x1] details\nsomething went wrong\n');
     process.exitCode = 3;
   } else {
+    process.stderr.write(`Input #0, mov, from 'x':\n  Stream #0:0: Video: h264 (High), yuv420p(tv, bt709), 640x360\nStream mapping:\n`);
+    if (process.env.FROM_OPTIONS) process.stderr.write('env seen\n');
     progress('N/A');
     progress('-00:00:00.02');
     process.stderr.write('[info] ');

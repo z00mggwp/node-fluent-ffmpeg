@@ -28,6 +28,7 @@ async function main() {
 
   // @ts-expect-error sizes are strings
   typed.size(640);
+  typed.withProcessOptions({ env: process.env, detached: true });
   // @ts-expect-error unknown method
   typed.nope();
 }
