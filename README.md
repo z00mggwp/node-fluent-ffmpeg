@@ -1,3 +1,5 @@
+> **Note:** This fork is no longer actively maintained. The code and releases stay available.
+
 # fluent-ffmpeg, maintained
 
 [![CI](https://github.com/z00mggwp/node-fluent-ffmpeg/actions/workflows/ci.yml/badge.svg)](https://github.com/z00mggwp/node-fluent-ffmpeg/actions/workflows/ci.yml)
